@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rifa Pro - Gestão Profissional</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --success: #27ae60;
+            --accent: #2980b9;
+            --available: #f1f2f6;
+            --sold: #e74c3c;
+            --gold: #f1c40f;
+            --text: #2d3436;
+        }
+
+        html, body { height: 100%; margin: 0; overflow: hidden; background: #dfe6e9; font-family: 'Segoe UI', sans-serif; }
+        body { display: flex; flex-direction: column; padding: 10px; box-sizing: border-box; }
+
+        .header-estatico { flex-shrink: 0; text-align: center; margin-bottom: 10px; }
+        .header-estatico h1 { margin: 5px 0; font-size: 1.3rem; color: var(--primary); }
+        .resumo-cards { display: flex; gap: 8px; justify-content: center; margin-bottom: 5px; }
+        .card { background: #fff3cd; padding: 8px 12px; border-radius: 8px; font-weight: bold; font-size: 0.85em; min-width: 80px; }
+        
+        #img-exibicao { max-width: 100%; max-height: 120px; border-radius: 10px; display: none; margin: 5px auto; border: 2px solid white; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+
+        .tab-menu { display: flex; gap: 5px; margin-bottom: 15px; background: #fff; padding: 8px; border-radius: 10px; flex-shrink: 0; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: #f1f2f6; cursor: pointer; border-radius: 5px; font-weight: bold; font-size: 13px; color: var(--primary); }
+        .tab-btn.active { background: var(--accent); color: white; }
+
+        .main-container { flex: 1; overflow-y: auto; padding-bottom: 20px; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        section { background: white; padding: 20px; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); margin-bottom: 15px; }
+        
+        input, select { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ddd; border-radius: 6px; box-sizing: border-box; font-size: 16px; background: white; }
+        .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        
+        .grid-numbers { display: grid; grid-template-columns: repeat(auto-fill, minmax(45px, 1fr)); gap: 8px; }
+        .num-slot { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px; font-weight: bold; cursor: pointer; border: 1px solid #ced4da; background: var(--available); }
+        .sold { background: var(--sold); color: white; border: none; cursor: not-allowed; }
+
+        button { width: 100%; padding: 14px; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-green { background: var(--success); }
+        .btn-blue { background: var(--accent); }
+        .btn-gold { background: var(--gold); color: var(--primary); }
+
+        .table-vendas { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        .table-vendas td { padding: 10px; border-bottom: 1px solid #eee; text-align: left; }
+        #pdf-img { max-width: 150px; display: none; margin-bottom: 15px; border-radius: 10px; }
+        .vencedor-box { background: #d4edda; border: 2px dashed #27ae60; padding: 10px; border-radius: 10px; margin-bottom: 15px; display: none; }
+    </style>
+</head>
+<body>
+
+    <div class="header-estatico">
+        <h1 id="disp-nome-topo">Selecione uma Rifa</h1>
+        <img id="img-exibicao" src="">
+        <div class="resumo-cards">
+            <div class="card">R$ <span id="disp-valor">0,00</span></div>
+            <div class="card" style="background: #d4edda;">Total: R$ <span id="disp-total">0,00</span></div>
+        </div>
+    </div>
+
+    <nav class="tab-menu">
+        <button class="tab-btn active" onclick="ui.changeTab('vendas', event)">Vendas</button>
+        <button class="tab-btn" onclick="ui.changeTab('sorteio', event)">Sorteio</button>
+        <button class="tab-btn" onclick="ui.changeTab('relatorio', event)">Relatório</button>
+        <button class="tab-btn" onclick="ui.changeTab('config', event)">⚙️</button>
+    </nav>
+
+    <div class="main-container">
+        <div id="vendas" class="tab-content active">
+            <section id="vendas-inner" style="display:none">
+                <div class="config-grid">
+                    <input type="text" id="v-nome" placeholder="Nome do Comprador">
+                    <input type="number" id="v-num" placeholder="Nº">
+                </div>
+                <button class="btn-green" id="btn-vender">Vender Número</button>
+                <h3 style="margin-top:20px">Mapa de Números</h3>
+                <div id="grid-rifas" class="grid-numbers"></div>
+            </section>
+            <section id="aviso-venda" style="text-align:center">Selecione ou crie uma rifa na aba ⚙️</section>
+        </div>
+
+        <div id="sorteio" class="tab-content">
+            <section style="text-align: center; padding: 40px 10px;">
+                <h2 style="color: var(--gold)">🏆 Sorteio</h2>
+                <div id="resultado-sorteio" style="font-size: 2.2em; font-weight: bold; margin: 20px 0;">--</div>
+                <button class="btn-gold" id="btn-sortear">SORTEAR AGORA</button>
+            </section>
+        </div>
+
+        <div id="relatorio" class="tab-content">
+            <div id="conteudo-impressao">
+                <section>
+                    <h3 id="pdf-titulo" style="color:#2c3e50; margin-top:0;">Relatório de Vendas</h3>
+                    <div id="pdf-vencedor" class="vencedor-box"></div>
+                    <img id="pdf-img" src="">
+                    <table class="table-vendas">
+                        <tbody id="lista-vendas"></tbody>
+                    </table>
+                </section>
+            </div>
+            <button class="btn-blue" id="btn-exportar-pdf" style="background:#636e72">📄 Baixar PDF</button>
+        </div>
+
+        <div id="config" class="tab-content">
+            <section>
+                <h3>Gerenciar Rifas</h3>
+                <select id="select-rifas" onchange="ui.loadRifa(this.value)">
+                    <option value="">+ Nova Rifa</option>
+                </select>
+                <hr style="border:0; border-top:1px solid #eee; margin:20px 0">
+                <input type="text" id="cfg-nome" placeholder="Nome da Rifa">
+                <label style="font-size:12px; font-weight:bold;">Foto do Prêmio:</label>
+                <input type="file" id="cfg-img" accept="image/*">
+                <div class="config-grid">
+                    <input type="number" id="cfg-qtd" placeholder="Qtd Números">
+                    <input type="number" id="cfg-valor" placeholder="Valor R$">
+                </div>
+                <input type="date" id="cfg-data">
+                <button class="btn-blue" id="btn-save-cfg">Salvar e Ativar</button>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        let currentRifaId = "";
+        let currentImgBase64 = "";
+        let vencedorAtual = null;
+
+        const db = {
+            async open() {
+                return new Promise(res => {
+                    const req = indexedDB.open('RifaProDB_Final_v3', 1);
+                    req.onupgradeneeded = e => {
+                        const d = e.target.result;
+                        d.createObjectStore('vendas', { keyPath: ['rifaId', 'numero'] });
+                        d.createObjectStore('config', { keyPath: 'nome' });
+                    };
+                    req.onsuccess = () => res(req.result);
+                });
+            },
+            async saveCfg(c) {
+                const d = await this.open();
+                await d.transaction('config', 'readwrite').objectStore('config').put(c);
+            },
+            async getAllRifas() {
+                const d = await this.open();
+                return new Promise(res => {
+                    const req = d.transaction('config').objectStore('config').getAll();
+                    req.onsuccess = () => res(req.result);
+                });
+            },
+            async addVenda(v) {
+                const d = await this.open();
+                const vendas = await this.getVendas();
+                
+                // BLOQUEIO DE NOMES IGUAIS
+                if(vendas.some(vend => vend.nome.toLowerCase() === v.nome.toLowerCase())) {
+                    throw new Error('Este nome já comprou um número nesta rifa!');
+                }
+
+                return new Promise((res, rej) => {
+                    const tx = d.transaction('vendas', 'readwrite');
+                    const store = tx.objectStore('vendas');
+                    const check = store.get([currentRifaId, v.numero]);
+                    check.onsuccess = () => {
+                        if(check.result) rej('Este número já foi vendido!');
+                        else store.add({...v, rifaId: currentRifaId}).onsuccess = () => res();
+                    };
+                });
+            },
+            async getVendas() {
+                const d = await this.open();
+                return new Promise(res => {
+                    const req = d.transaction('vendas').objectStore('vendas').getAll();
+                    req.onsuccess = () => res(req.result.filter(v => v.rifaId === currentRifaId));
+                });
+            }
+        };
+
+        const ui = {
+            changeTab(tabId, event) {
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.getElementById(tabId).classList.add('active');
+                if(event) event.target.classList.add('active');
+            },
+            async loadRifaList() {
+                const rifas = await db.getAllRifas();
+                const select = document.getElementById('select-rifas');
+                select.innerHTML = '<option value="">+ Nova Rifa</option>';
+                rifas.forEach(r => {
+                    const opt = document.createElement('option');
+                    opt.value = r.nome; opt.textContent = r.nome;
+                    if(r.nome === currentRifaId) opt.selected = true;
+                    select.appendChild(opt);
+                });
+            },
+            loadRifa(nome) {
+                document.getElementById('resultado-sorteio').innerText = "--";
+                vencedorAtual = null;
+                document.getElementById('pdf-vencedor').style.display = 'none';
+
+                if(!nome) {
+                    currentRifaId = ""; currentImgBase64 = "";
+                    document.getElementById('cfg-nome').value = "";
+                    document.getElementById('cfg-qtd').value = "";
+                    document.getElementById('cfg-valor').value = "";
+                    document.getElementById('cfg-data').value = "";
+                    document.getElementById('cfg-img').value = "";
+                    document.getElementById('img-exibicao').style.display = "none";
+                    document.getElementById('vendas-inner').style.display = "none";
+                    document.getElementById('aviso-venda').style.display = "block";
+                    document.getElementById('disp-nome-topo').innerText = "Selecione uma Rifa";
+                    document.getElementById('disp-valor').innerText = "0,00";
+                    document.getElementById('disp-total').innerText = "0,00";
+                    return;
+                }
+                currentRifaId = nome;
+                db.getAllRifas().then(rifas => {
+                    const cfg = rifas.find(r => r.nome === nome);
+                    document.getElementById('cfg-nome').value = cfg.nome;
+                    document.getElementById('cfg-qtd').value = cfg.qtd;
+                    document.getElementById('cfg-valor').value = cfg.valor;
+                    document.getElementById('cfg-data').value = cfg.data;
+                    currentImgBase64 = cfg.imagem || "";
+                    ui.render();
+                });
+            },
+            async render() {
+                if(!currentRifaId) return;
+                document.getElementById('vendas-inner').style.display = "block";
+                document.getElementById('aviso-venda').style.display = "none";
+                const rifas = await db.getAllRifas();
+                const cfg = rifas.find(r => r.nome === currentRifaId);
+                
+                document.getElementById('disp-nome-topo').innerText = cfg.nome;
+                document.getElementById('disp-valor').innerText = parseFloat(cfg.valor).toFixed(2);
+                
+                const img = document.getElementById('img-exibicao');
+                const pImg = document.getElementById('pdf-img');
+                if(cfg.imagem) {
+                    img.src = cfg.imagem; img.style.display = "block";
+                    pImg.src = cfg.imagem; pImg.style.display = "block";
+                } else {
+                    img.style.display = "none"; pImg.style.display = "none";
+                }
+
+                const vendas = await db.getVendas();
+                document.getElementById('disp-total').innerText = (vendas.length * parseFloat(cfg.valor)).toFixed(2);
+                
+                const vMap = new Map(vendas.map(v => [v.numero, v.nome]));
+                let gHtml = '';
+                for (let i = 1; i <= cfg.qtd; i++) {
+                    const sold = vMap.has(i);
+                    gHtml += `<div class="num-slot ${sold ? 'sold' : ''}" onclick="${sold ? '' : `ui.fill(${i})`}">${i}</div>`;
+                }
+                document.getElementById('grid-rifas').innerHTML = gHtml;
+                document.getElementById('lista-vendas').innerHTML = vendas.sort((a,b)=>a.numero-b.numero)
+                    .map(v => `<tr><td><b>Nº ${v.numero}</b></td><td>${v.nome}</td></tr>`).join('');
+                document.getElementById('pdf-titulo').innerText = "Relatório: " + cfg.nome;
+            },
+            fill(n) {
+                document.getElementById('v-num').value = n;
+                document.getElementById('v-nome').focus();
+            }
+        };
+
+        document.getElementById('cfg-img').addEventListener('change', e => {
+            const reader = new FileReader();
+            reader.onload = () => currentImgBase64 = reader.result;
+            if(e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+        });
+
+        document.getElementById('btn-save-cfg').addEventListener('click', async () => {
+            const c = {
+                nome: document.getElementById('cfg-nome').value.trim(),
+                qtd: parseInt(document.getElementById('cfg-qtd').value),
+                valor: document.getElementById('cfg-valor').value,
+                data: document.getElementById('cfg-data').value,
+                imagem: currentImgBase64
+            };
+            if(!c.nome || isNaN(c.qtd)) return alert("Erro: Preencha Nome e Qtd!");
+            await db.saveCfg(c);
+            currentRifaId = c.nome;
+            await ui.loadRifaList();
+            ui.render();
+            ui.changeTab('vendas');
+        });
+
+        document.getElementById('btn-vender').addEventListener('click', async () => {
+            const nInput = document.getElementById('v-nome');
+            const numInput = document.getElementById('v-num');
+            const nome = nInput.value.trim();
+            const numero = parseInt(numInput.value);
+            if(!nome || isNaN(numero)) return alert("Preencha os dados!");
+            db.addVenda({ nome, numero }).then(() => {
+                nInput.value = ''; numInput.value = '';
+                ui.render();
+            }).catch(err => alert(err));
+        });
+
+        document.getElementById('btn-sortear').addEventListener('click', async () => {
+            const vendas = await db.getVendas();
+            if(vendas.length === 0) return alert("Sem vendas!");
+            const box = document.getElementById('resultado-sorteio');
+            box.innerText = "🎲";
+            setTimeout(() => {
+                vencedorAtual = vendas[Math.floor(Math.random()*vendas.length)];
+                box.innerHTML = `Nº ${vencedorAtual.numero}<br><span style="color:var(--success); font-size:18px;">🏆 ${vencedorAtual.nome}</span>`;
+                
+                // Atualiza o relatório com o vencedor
+                const pdfV = document.getElementById('pdf-vencedor');
+                pdfV.innerHTML = `<strong>🏆 VENCEDOR DO SORTEIO:</strong><br>Número: ${vencedorAtual.numero} - Nome: ${vencedorAtual.nome}`;
+                pdfV.style.display = 'block';
+            }, 600);
+        });
+
+        document.getElementById('btn-exportar-pdf').addEventListener('click', async () => {
+            if(!currentRifaId) return alert("Selecione uma rifa!");
+            const el = document.getElementById('conteudo-impressao');
+            
+            // Força o container de impressão a ficar visível temporariamente para captura
+            el.style.width = '700px'; 
+
+            const opt = {
+                margin: 5,
+                filename: `Rifa_${currentRifaId}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { 
+                    scale: 2, 
+                    useCORS: true, 
+                    letterRendering: true,
+                    scrollY: 0
+                },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            try {
+                await html2pdf().set(opt).from(el).save();
+            } catch (err) {
+                alert("Erro ao baixar. Tente usar o Google Chrome ou atualizar a página.");
+            } finally {
+                el.style.width = 'auto';
+            }
+        });
+
+        window.onload = ui.loadRifaList;
+    </script>
+</body>
+</html>
